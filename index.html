@@ -61,6 +61,11 @@ textarea{width:100%;min-height:300px;resize:vertical;line-height:1.9;padding:14p
 details{border-bottom:1px solid var(--bd);padding:8px 0}summary{cursor:pointer;font-weight:600}.pre{white-space:pre-wrap;line-height:1.9;margin:8px 0}
 #ov,#md{position:fixed;inset:0;background:rgba(10,15,30,.65);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
 .mb{background:var(--bg2);border-radius:24px;padding:26px;text-align:center;width:100%;max-width:400px}.mb textarea{min-height:90px}
+.trr{display:flex;align-items:center;gap:10px;margin:6px 0}.trr .lb{width:92px;font-size:12px;color:var(--mut);flex-shrink:0}
+.trk{position:relative;flex:1;height:26px;background:var(--bg2);border:1px solid var(--bd);border-radius:9px;overflow:hidden;direction:ltr}
+.trk i{position:absolute;top:3px;bottom:3px;border-radius:6px;min-width:5px}
+.ax{position:relative;height:16px;margin-right:102px;direction:ltr;font-size:10px;color:var(--mut)}.ax span{position:absolute;transform:translateX(-50%)}
+.sh{display:flex;align-items:center;gap:10px;margin:8px 0}.sh .b{flex:1;height:12px;background:var(--bd);border-radius:6px;overflow:hidden}.sh .b i{display:block;height:100%;border-radius:6px}
 @media (max-width:900px){#app{flex-direction:column;padding:12px}aside{width:auto;position:static}.tabs{overflow-x:auto;max-width:100%}}
 </style>
 </head>
@@ -77,7 +82,7 @@ details{border-bottom:1px solid var(--bd);padding:8px 0}summary{cursor:pointer;f
 <div id="app" style="display:none">
 <aside id="side"></aside>
 <div class="mw"><header><div class="logo">✦ برنامه‌ریز من</div>
-<div class="tabs"><button data-v="plan" class="on">📅 برنامه</button><button data-v="log">📓 گزارش مطالعه</button><button data-v="hist">🗂 تاریخچه</button><button data-v="goal">🎯 هدف‌ها</button><button data-v="day">📝 یادداشت روز</button></div>
+<div class="tabs"><button data-v="plan" class="on">📅 برنامه</button><button data-v="log">📓 گزارش مطالعه</button><button data-v="stats">📊 آمار</button><button data-v="hist">🗂 تاریخچه</button><button data-v="goal">🎯 هدف‌ها</button><button data-v="day">📝 یادداشت روز</button></div>
 <div class="sp"></div><span class="mut" id="sv"></span><button id="th" title="تم">🌓</button><button id="chpw" title="تغییر رمز">🔑</button></header>
 <main id="mn"></main></div></div>
 <div id="ov"><div class="b"><div style="font-size:46px">⏰</div><h3 id="ovt"></h3><button class="p" id="ovb">متوجه شدم</button></div></div>
@@ -171,7 +176,7 @@ function sure(btn,fn){var t=btn.textContent;if(btn.dataset.s){fn();return}btn.da
 function rollover(){
   weekRoll();var t=iso();if(S.daily.date!==t){if(S.daily.text.trim())S.archive.unshift({date:S.daily.date,text:S.daily.text});S.daily={date:t,text:''};save();if(view=='day')render()}
 }
-function dstr(i){try{return new Date(i+'T12:00:00').toLocaleDateString('fa-IR',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}catch(e){return i}}
+function dstr(i){return pf(i,{weekday:'long'})+' '+pf(i,{day:'numeric',month:'long'})+' '+pf(i,{year:'numeric'})}
 function beep(){if(!actx)return;try{var o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.25)}catch(e){}}
 function ring(t){$('ovt').textContent=t;$('ov').style.display='flex';clearInterval(ringT);beep();ringT=setInterval(beep,700);
  try{if(window.Notification&&Notification.permission==='granted')new Notification(t)}catch(e){}}
@@ -258,7 +263,7 @@ function bindDay(){
 
 function render(){
   document.querySelectorAll('.tabs [data-v]').forEach(function(b){b.classList.toggle('on',b.dataset.v==view)});
-  fillSel();var V={plan:[viewPlan,bindPlan],goal:[viewGoal,bindGoal],day:[viewDay,bindDay],log:[viewLog,bindLog],hist:[viewHist,bindHist]}[view];$('mn').innerHTML=V[0]();V[1]();
+  fillSel();var V={plan:[viewPlan,bindPlan],goal:[viewGoal,bindGoal],day:[viewDay,bindDay],log:[viewLog,bindLog],hist:[viewHist,bindHist],stats:[viewStats,bindStats]}[view];$('mn').innerHTML=V[0]();V[1]();
 }
 
 /* ---------- focus timer (clock) + session log ---------- */
@@ -349,11 +354,64 @@ function viewHist(){
   return S.weeks.map(function(w,i){
     var P=0,D=0,R=0;w.tasks.forEach(function(t){t.plan.forEach(function(p,j){var v=t.spent[j]||0;P+=p;D+=Math.min(v,p);R+=v})});
     var pc=P?Math.round(D/P*100):0;
-    return '<div class="card"><div class="row" style="justify-content:space-between"><b>هفته‌ی '+esc(dstr(w.ws))+'</b><span><b>'+fa(pc)+'٪</b> <span class="mut">'+fa(R)+' دقیقه مطالعه از '+fa(P)+' برنامه‌ریزی‌شده</span></span></div><div class="bar" style="margin:10px 0"><i style="width:'+pc+'%"></i></div>'+
+    return '<div class="card"><div class="row" style="justify-content:space-between"><b>'+esc(wlabel(w.ws))+'</b><span><b>'+fa(pc)+'٪</b> <span class="mut">'+fa(R)+' دقیقه مطالعه از '+fa(P)+' برنامه‌ریزی‌شده</span></span></div><div class="bar" style="margin:10px 0"><i style="width:'+pc+'%"></i></div>'+
     '<details><summary>جزئیات کارها</summary>'+w.tasks.map(function(t){var tp=0,td=0,tr=0;t.plan.forEach(function(p,j){var v=t.spent[j]||0;tp+=p;td+=Math.min(v,p);tr+=v});
-      return '<div class="al"><span><i class="dot" style="background:'+esc(t.c)+'"></i>'+esc(t.name)+'</span><span class="mut">'+fa(tr)+' / '+fa(tp)+' دقیقه ('+fa(tp?Math.round(td/tp*100):0)+'٪)</span></div>'}).join('')+'</details><button class="x" data-wx="'+i+'">حذف این هفته</button></div>'}).join('');
+      return '<div class="al"><span><i class="dot" style="background:'+esc(t.c)+'"></i>'+esc(t.name)+'</span><span class="mut">'+fa(tr)+' / '+fa(tp)+' دقیقه ('+fa(tp?Math.round(td/tp*100):0)+'٪)</span></div>'}).join('')+'</details><div class="row" style="margin-top:6px"><button class="x" data-st="'+i+'">📊 آمار و نمودار</button><button class="x" data-sh="'+i+':-7">⏪ یک هفته قبل‌تر</button><button class="x" data-sh="'+i+':7">⏩ یک هفته بعدتر</button><button class="x" data-wx="'+i+'">حذف این هفته</button></div></div>'}).join('');
 }
-function bindHist(){$('mn').querySelectorAll('[data-wx]').forEach(function(b){b.onclick=function(){sure(b,function(){S.weeks.splice(b.dataset.wx,1);save();render()})}})}
+function bindHist(){
+  $('mn').querySelectorAll('[data-st]').forEach(function(b){b.onclick=function(){selWk=b.dataset.st;view='stats';render()}});
+  $('mn').querySelectorAll('[data-sh]').forEach(function(b){b.onclick=function(){var p=b.dataset.sh.split(':');S.weeks[+p[0]].ws=addD(S.weeks[+p[0]].ws,+p[1]);S.weeks.sort(function(x,y){return x.ws<y.ws?1:-1});save();render()}});
+$('mn').querySelectorAll('[data-wx]').forEach(function(b){b.onclick=function(){sure(b,function(){S.weeks.splice(b.dataset.wx,1);save();render()})}})}
+
+/* ---------- stats sheet ---------- */
+var selWk='cur';
+function pf(i,o){try{return new Date(i+'T12:00:00').toLocaleDateString('fa-IR',o)}catch(e){return i}}
+function addD(i,n){var x=new Date(i+'T12:00:00');x.setDate(x.getDate()+n);return iso(x)}
+function wlabel(ws){var e=addD(ws,6);return 'از '+pf(ws,{day:'numeric',month:'long'})+' ('+pf(ws,{weekday:'long'})+') تا '+pf(e,{day:'numeric',month:'long'})+' ('+pf(e,{weekday:'long'})+') '+pf(e,{year:'numeric'})}
+function hm2(m){m=Math.round(m);var h=Math.floor(m/60),r=m%60;return h?fa(h)+' ساعت'+(r?' و '+fa(r)+' دقیقه':''):fa(r)+' دقیقه'}
+function mn(h){var p=h.split(':');return +p[0]*60+ +p[1]}
+function tm(v){v=Math.max(0,v);return fa(('0'+Math.floor(v/60)).slice(-2)+':'+('0'+v%60).slice(-2))}
+function weekData(sel){
+  if(sel==='cur'||!S.weeks[+sel])return {ws:curWk(),days:S.days,tasks:S.tasks,prev:S.weeks[0]};
+  var w=S.weeks[+sel];return {ws:w.ws,days:w.days,tasks:w.tasks,prev:S.weeks[+sel+1]};
+}
+function wtot(w){var d=[],P=0,T=0,D=0;w.days.forEach(function(x,j){d[j]=0});
+  w.tasks.forEach(function(t){t.plan.forEach(function(p,j){P+=p;D+=Math.min(t.spent[j]||0,p)});t.spent.forEach(function(v,j){d[j]+=v||0;T+=v||0})});return {d:d,P:P,T:T,D:D}}
+function kp(a,b,c){return '<div class="card"><div class="mut">'+a+'</div><div class="v" style="margin:6px 0;font-size:22px">'+b+'</div><div class="mut">'+(c||'&nbsp;')+'</div></div>'}
+function barSvg(w,st){
+  var n=w.days.length,W=700,H=250,L=36,B=40,T0=22,cw=(W-L-8)/n,bw=Math.min(46,cw*.55),mx=0,pl=[],g='';
+  for(var j=0;j<n;j++){pl[j]=0;w.tasks.forEach(function(t){pl[j]+=t.plan[j]||0});mx=Math.max(mx,st.d[j],pl[j])}
+  mx=Math.max(60,Math.ceil(mx/60)*60);var ch=H-B-T0;
+  function y(v){return T0+ch-v/mx*ch}
+  for(var v=0;v<=mx;v+=(mx>480?120:60))g+='<line x1="'+L+'" x2="'+(W-8)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--bd)"/><text x="'+(L-6)+'" y="'+(y(v)+3)+'" text-anchor="end" font-size="10" fill="var(--mut)">'+fa(v/60)+'</text>';
+  for(var j=0;j<n;j++){var cx=L+cw*(n-1-j)+cw/2,acc=0;
+    w.tasks.forEach(function(t){var q=t.spent[j]||0;if(q>0){g+='<rect x="'+(cx-bw/2)+'" y="'+y(acc+q)+'" width="'+bw+'" height="'+(y(acc)-y(acc+q))+'" fill="'+esc(t.c)+'" rx="3"/>';acc+=q}});
+    if(pl[j])g+='<line x1="'+(cx-bw/2-5)+'" x2="'+(cx+bw/2+5)+'" y1="'+y(pl[j])+'" y2="'+y(pl[j])+'" stroke="var(--tx)" stroke-dasharray="4 3" opacity=".6"/>';
+    g+='<text x="'+cx+'" y="'+(y(st.d[j])-6)+'" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tx)">'+(st.d[j]?fa((st.d[j]/60).toFixed(1)):'')+'</text><text x="'+cx+'" y="'+(H-22)+'" text-anchor="middle" font-size="11" fill="var(--tx)">'+esc(w.days[j])+'</text><text x="'+cx+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="var(--mut)">'+(n==7?pf(addD(w.ws,j),{day:'numeric'}):'')+'</text>'}
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%">'+g+'</svg>'}
+function viewStats(){
+  var w=weekData(selWk),n=w.days.length,st=wtot(w),pv=w.prev?wtot(w.prev):null,we=addD(w.ws,6),best=0;
+  var ss=S.sessions.filter(function(x){return x.d>=w.ws&&x.d<=we});
+  st.d.forEach(function(v,j){if(v>st.d[best])best=j});
+  var h='<div class="row" style="margin-bottom:14px"><b style="font-size:17px">📊 آمار هفته</b><select id="wsel"><option value="cur">هفته جاری</option>'+S.weeks.map(function(x,i){return '<option value="'+i+'"'+(selWk==String(i)?' selected':'')+'>'+esc(wlabel(x.ws))+'</option>'}).join('')+'</select><span class="mut">'+esc(wlabel(w.ws))+'</span></div>';
+  var dl=pv?st.T-pv.T:null;
+  h+='<div class="grid" style="margin-bottom:18px">'+kp('کل مطالعه',hm2(st.T),dl===null?'':(dl>=0?'▲ ':'▼ ')+hm2(Math.abs(dl))+' نسبت به هفته قبل')+kp('تحقق برنامه',fa(st.P?Math.round(st.D/st.P*100):0)+'٪','از '+hm2(st.P)+' برنامه')+kp('میانگین روزانه',hm2(st.T/n),'')+kp('بهترین روز',st.d[best]?esc(w.days[best]):'—',st.d[best]?hm2(st.d[best]):'')+'</div>';
+  h+='<div class="card"><h3>مطالعه هر روز (ساعت)</h3>'+barSvg(w,st)+'<div class="row" style="margin-top:6px">'+w.tasks.map(function(t){return '<span class="mut"><i class="dot" style="background:'+esc(t.c)+'"></i>'+esc(t.name)+'</span>'}).join('')+'<span class="mut">- - - خط‌چین = برنامه</span></div></div>';
+  var lo=8,hi=24;if(ss.length){var a1=1440,b1=0;ss.forEach(function(x){var e=mn(x.h);a1=Math.min(a1,Math.max(0,e-x.m));b1=Math.max(b1,e)});lo=Math.max(0,Math.floor(a1/60)-1);hi=Math.min(24,Math.ceil(b1/60)+1);if(hi-lo<6)hi=Math.min(24,lo+6)}
+  var span=(hi-lo)*60,ax='';for(var q=lo;q<=hi;q+=(hi-lo>12?2:1))ax+='<span style="left:'+((q-lo)/(hi-lo)*100)+'%">'+fa(q)+'</span>';
+  h+='<div class="card"><h3>ساعت‌های مطالعه در هر روز</h3><div class="ax">'+ax+'</div>';
+  for(var j=0;j<n;j++){var di=addD(w.ws,j);
+    h+='<div class="trr"><span class="lb">'+esc(w.days[j])+(n==7?' '+pf(di,{day:'numeric'}):'')+'</span><div class="trk">'+ss.filter(function(x){return x.d===di}).map(function(x){var e=mn(x.h),b=Math.max(0,e-x.m);return '<i style="left:'+((b-lo*60)/span*100)+'%;width:'+(x.m/span*100)+'%;background:'+esc(x.c)+'" title="'+esc(x.n+' | '+tm(b)+'–'+tm(e)+(x.x?' | '+x.x:''))+'"></i>'}).join('')+'</div></div>'}
+  h+='<div class="mut" style="margin-top:6px">هر بلوک یک جلسه تایمر است؛ با نگه‌داشتن موس روی آن، ساعت و توضیحش را می‌بینی.</div></div>';
+  var tt=w.tasks.map(function(t){return {t:t,v:t.spent.reduce(function(a,b){return a+(b||0)},0)}}).sort(function(x,y){return y.v-x.v}),mx=tt[0]?tt[0].v:0;
+  h+='<div class="card"><h3>سهم هر کار</h3>'+tt.filter(function(x){return x.v>0}).map(function(x){return '<div class="sh"><span style="width:190px;font-size:13px"><i class="dot" style="background:'+esc(x.t.c)+'"></i>'+esc(x.t.name)+'</span><div class="b"><i style="width:'+(x.v/mx*100)+'%;background:'+esc(x.t.c)+'"></i></div><span class="mut" style="width:130px">'+hm2(x.v)+' ('+fa(Math.round(x.v/st.T*100))+'٪)</span></div>'}).join('')+(st.T?'':'<div class="mut">هنوز مطالعه‌ای ثبت نشده.</div>')+'</div>';
+  h+='<h3 style="margin:22px 4px 10px">روز به روز: چه کار کردم؟</h3>';
+  for(var j=0;j<n;j++){var di=addD(w.ws,j),ds=ss.filter(function(x){return x.d===di}),sm=ds.reduce(function(a,x){return a+x.m},0),rest=st.d[j]-sm;
+    h+='<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:4px"><b>'+(n==7?esc(pf(di,{weekday:'long'})+' '+pf(di,{day:'numeric',month:'long'})):esc(w.days[j]))+'</b><span class="bg">'+(st.d[j]?hm2(st.d[j]):'بدون مطالعه')+'</span></div>'+
+     ds.slice().reverse().map(function(x){var e=mn(x.h);return '<div class="ss"><span class="mut">'+tm(e-x.m)+'–'+tm(e)+'</span><span class="bg">'+fa(x.m)+' دقیقه</span><div><i class="dot" style="background:'+esc(x.c)+'"></i><b>'+esc(x.n)+'</b>'+(x.x?'<div class="nt">'+esc(x.x)+'</div>':'')+'</div></div>'}).join('')+
+     (rest>0?'<div class="mut" style="padding-top:8px">'+hm2(rest)+(ds.length?' دیگر':'')+' از جدول برنامه (بدون جلسه تایمر): '+w.tasks.filter(function(t){return t.spent[j]>0}).map(function(t){return esc(t.name)+' '+fa(t.spent[j])}).join('، ')+' دقیقه</div>':'')+'</div>'}
+  return h}
+function bindStats(){$('wsel').onchange=function(){selWk=this.value;render()}}
 
 /* ---------- tick ---------- */
 setInterval(function(){
