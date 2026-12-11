@@ -335,7 +335,10 @@ $('th').onclick=function(){var d=document.documentElement,t=d.dataset.theme=='da
 /* ---------- weekly archive ---------- */
 function lsMin(){try{return localStorage.getItem('pl-min')||60}catch(e){return 60}}
 function svMin(){try{localStorage.setItem('pl-min',$('tm').value)}catch(e){}}
-function norm(){S.sessions=S.sessions||[];S.weeks=S.weeks||[]}
+function norm(){S.sessions=S.sessions||[];S.weeks=S.weeks||[];
+  var cw=wstart(new Date()),ch=false;S.weeks.sort(function(a,b){return a.ws<b.ws?1:-1});
+  S.weeks.forEach(function(w,i){while(w.ws>=cw||S.weeks.some(function(x,k){return k<i&&x.ws===w.ws})){w.ws=addD(w.ws,-7);ch=true}});
+  if(ch){S.weeks.sort(function(a,b){return a.ws<b.ws?1:-1});save()}}
 function wstart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-(x.getDay()+1)%7);return iso(x)}
 function curWk(){return S.wk||(S.t?wstart(new Date(S.t)):wstart(new Date()))}
 function closeWeek(ws){
@@ -378,6 +381,7 @@ function weekData(sel){
 function wtot(w){var d=[],P=0,T=0,D=0;w.days.forEach(function(x,j){d[j]=0});
   w.tasks.forEach(function(t){t.plan.forEach(function(p,j){P+=p;D+=Math.min(t.spent[j]||0,p)});t.spent.forEach(function(v,j){d[j]+=v||0;T+=v||0})});return {d:d,P:P,T:T,D:D}}
 function kp(a,b,c){return '<div class="card"><div class="mut">'+a+'</div><div class="v" style="margin:6px 0;font-size:22px">'+b+'</div><div class="mut">'+(c||'&nbsp;')+'</div></div>'}
+function sh(m){m=Math.round(m);var h=Math.floor(m/60),r=m%60;return (h?fa(h)+'س':'')+(r?(h?' ':'')+fa(r)+'د':'')}
 function barSvg(w,st){
   var n=w.days.length,W=700,H=250,L=36,B=40,T0=22,cw=(W-L-8)/n,bw=Math.min(46,cw*.55),mx=0,pl=[],g='';
   for(var j=0;j<n;j++){pl[j]=0;w.tasks.forEach(function(t){pl[j]+=t.plan[j]||0});mx=Math.max(mx,st.d[j],pl[j])}
@@ -385,18 +389,18 @@ function barSvg(w,st){
   function y(v){return T0+ch-v/mx*ch}
   for(var v=0;v<=mx;v+=(mx>480?120:60))g+='<line x1="'+L+'" x2="'+(W-8)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--bd)"/><text x="'+(L-6)+'" y="'+(y(v)+3)+'" text-anchor="end" font-size="10" fill="var(--mut)">'+fa(v/60)+'</text>';
   for(var j=0;j<n;j++){var cx=L+cw*(n-1-j)+cw/2,acc=0;
-    w.tasks.forEach(function(t){var q=t.spent[j]||0;if(q>0){g+='<rect x="'+(cx-bw/2)+'" y="'+y(acc+q)+'" width="'+bw+'" height="'+(y(acc)-y(acc+q))+'" fill="'+esc(t.c)+'" rx="3"/>';acc+=q}});
+    w.tasks.forEach(function(t){var q=t.spent[j]||0;if(q>0){var hh=y(acc)-y(acc+q);g+='<rect x="'+(cx-bw/2)+'" y="'+y(acc+q)+'" width="'+bw+'" height="'+hh+'" fill="'+esc(t.c)+'" rx="3"><title>'+esc(t.name)+' — '+hm2(q)+'</title></rect>'+(hh>=15?'<text x="'+cx+'" y="'+(y(acc+q)+hh/2+3.5)+'" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" style="pointer-events:none">'+sh(q)+'</text>':'');acc+=q}});
     if(pl[j])g+='<line x1="'+(cx-bw/2-5)+'" x2="'+(cx+bw/2+5)+'" y1="'+y(pl[j])+'" y2="'+y(pl[j])+'" stroke="var(--tx)" stroke-dasharray="4 3" opacity=".6"/>';
-    g+='<text x="'+cx+'" y="'+(y(st.d[j])-6)+'" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tx)">'+(st.d[j]?fa((st.d[j]/60).toFixed(1)):'')+'</text><text x="'+cx+'" y="'+(H-22)+'" text-anchor="middle" font-size="11" fill="var(--tx)">'+esc(w.days[j])+'</text><text x="'+cx+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="var(--mut)">'+(n==7?pf(addD(w.ws,j),{day:'numeric'}):'')+'</text>'}
+    g+='<text x="'+cx+'" y="'+(y(st.d[j])-6)+'" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tx)">'+sh(st.d[j])+'</text><text x="'+cx+'" y="'+(H-22)+'" text-anchor="middle" font-size="11" fill="var(--tx)">'+esc(w.days[j])+'</text><text x="'+cx+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="var(--mut)">'+(n==7?pf(addD(w.ws,j),{day:'numeric'}):'')+'</text>'}
   return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%">'+g+'</svg>'}
 function viewStats(){
   var w=weekData(selWk),n=w.days.length,st=wtot(w),pv=w.prev?wtot(w.prev):null,we=addD(w.ws,6),best=0;
   var ss=S.sessions.filter(function(x){return x.d>=w.ws&&x.d<=we});
   st.d.forEach(function(v,j){if(v>st.d[best])best=j});
-  var h='<div class="row" style="margin-bottom:14px"><b style="font-size:17px">📊 آمار هفته</b><select id="wsel"><option value="cur">هفته جاری</option>'+S.weeks.map(function(x,i){return '<option value="'+i+'"'+(selWk==String(i)?' selected':'')+'>'+esc(wlabel(x.ws))+'</option>'}).join('')+'</select><span class="mut">'+esc(wlabel(w.ws))+'</span></div>';
+  var h='<div class="row" style="margin-bottom:14px"><b style="font-size:17px">📊 آمار هفته</b><select id="wsel"><option value="cur">هفته جاری — '+esc(wlabel(curWk()))+'</option>'+S.weeks.map(function(x,i){return '<option value="'+i+'"'+(selWk==String(i)?' selected':'')+'>'+esc(wlabel(x.ws))+'</option>'}).join('')+'</select><span class="mut">'+esc(wlabel(w.ws))+'</span></div>';
   var dl=pv?st.T-pv.T:null;
   h+='<div class="grid" style="margin-bottom:18px">'+kp('کل مطالعه',hm2(st.T),dl===null?'':(dl>=0?'▲ ':'▼ ')+hm2(Math.abs(dl))+' نسبت به هفته قبل')+kp('تحقق برنامه',fa(st.P?Math.round(st.D/st.P*100):0)+'٪','از '+hm2(st.P)+' برنامه')+kp('میانگین روزانه',hm2(st.T/n),'')+kp('بهترین روز',st.d[best]?esc(w.days[best]):'—',st.d[best]?hm2(st.d[best]):'')+'</div>';
-  h+='<div class="card"><h3>مطالعه هر روز (ساعت)</h3>'+barSvg(w,st)+'<div class="row" style="margin-top:6px">'+w.tasks.map(function(t){return '<span class="mut"><i class="dot" style="background:'+esc(t.c)+'"></i>'+esc(t.name)+'</span>'}).join('')+'<span class="mut">- - - خط‌چین = برنامه</span></div></div>';
+  h+='<div class="card"><h3>مطالعه هر روز (ساعت)</h3>'+barSvg(w,st)+'<div class="row" style="margin-top:6px">'+w.tasks.filter(function(t){return t.spent.some(function(v){return v>0})}).map(function(t){var tv=t.spent.reduce(function(a,b){return a+(b||0)},0);return '<span class="mut"><i class="dot" style="background:'+esc(t.c)+'"></i>'+esc(t.name)+' — '+hm2(tv)+'</span>'}).join('')+'<span class="mut">- - - خط‌چین = برنامه</span></div></div>';
   var lo=8,hi=24;if(ss.length){var a1=1440,b1=0;ss.forEach(function(x){var e=mn(x.h);a1=Math.min(a1,Math.max(0,e-x.m));b1=Math.max(b1,e)});lo=Math.max(0,Math.floor(a1/60)-1);hi=Math.min(24,Math.ceil(b1/60)+1);if(hi-lo<6)hi=Math.min(24,lo+6)}
   var span=(hi-lo)*60,ax='';for(var q=lo;q<=hi;q+=(hi-lo>12?2:1))ax+='<span style="left:'+((q-lo)/(hi-lo)*100)+'%">'+fa(q)+'</span>';
   h+='<div class="card"><h3>ساعت‌های مطالعه در هر روز</h3><div class="ax">'+ax+'</div>';
